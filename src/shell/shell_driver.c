@@ -126,7 +126,6 @@ int main(int argc, char **argv) {
   while (1) {
     check_trap(&shell_state);
     if (shell_state.is_interactive) {
-
       if (sigs[SIGCHLD]) {
         sigs[SIGCHLD] = 0;
         reap_sigchld_jobs(&shell_state);

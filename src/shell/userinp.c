@@ -688,6 +688,8 @@ char *read_user_inp(t_shell *shell) {
       visible_len(shell->prompt, shell->cols, &shell->prompt_rows);
 
   bool tab = false;
+  printf("\n");
+  fflush(stdout);
   while (1) {
     redraw_cmd(shell, cmd, cmd_len, cmd_idx, &suggestion_node);
 
