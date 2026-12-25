@@ -1,7 +1,4 @@
-#include "jobs_cleanup.h"
 #include "shell.h"
-#include "sigtable_cleanup.h"
-#include "terminal_control.h"
 
 /**
  * @file shell_cleanup.h

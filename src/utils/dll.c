@@ -1,4 +1,7 @@
 #include "dll.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 /**
  * @file dll.c

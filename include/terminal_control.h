@@ -1,10 +1,6 @@
 #ifndef TERMINAL_CONTROL_H
 #define TERMINAL_CONTROL_H
 #include "shell.h"
-#include "termstruct.h"
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
 #include <termios.h>
 #include <unistd.h>
 

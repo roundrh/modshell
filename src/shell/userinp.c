@@ -1,8 +1,14 @@
 #include "userinp.h"
 #include "executor.h"
+#include "shell_init.h"
+#include "sigtable_init.h"
 #include "var_exp.h"
+#include <ctype.h>
+#include <dirent.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <stdbool.h>
+#include <stdio.h>
 #include <unistd.h>
 
 static size_t last_rows_drawn = 0;
@@ -146,7 +152,6 @@ static t_dllnode *search_history(t_shell *shell, char *cmd, size_t cmd_len,
 
 void redraw_cmd(t_shell *shell, char *cmd, size_t cmd_len, size_t cmd_idx,
                 t_dllnode **suggestion) {
-
   int rows, cols;
   get_term_size(&rows, &cols);
 
@@ -688,8 +693,7 @@ char *read_user_inp(t_shell *shell) {
       visible_len(shell->prompt, shell->cols, &shell->prompt_rows);
 
   bool tab = false;
-  printf("\n");
-  fflush(stdout);
+  tty_write(STDOUT_FILENO, "\n");
   while (1) {
     redraw_cmd(shell, cmd, cmd_len, cmd_idx, &suggestion_node);
 

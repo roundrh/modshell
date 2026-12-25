@@ -3,7 +3,11 @@
 #include "builtins.h"
 #include "executor.h"
 #include "shell.h"
+#include "sigtable_init.h"
+#include "terminal_control.h"
+#include "userinp.h"
 #include "var_exp.h"
+#include <errno.h>
 #include <sys/sysmacros.h>
 #include <unistd.h>
 

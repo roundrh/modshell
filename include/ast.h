@@ -90,6 +90,7 @@ typedef struct s_ast_n {
   int background;
   t_op_type op_type;
   t_io_redir **io_redir;
+  size_t redir_cnt;
   bool redir_bool;
 
   struct s_ast_n *left;
@@ -110,7 +111,6 @@ typedef struct s_ast_n {
  but it adds readability so im personally against removing it
  */
 typedef struct s_ast {
-
   t_ast_n *root;
 } t_ast;
 

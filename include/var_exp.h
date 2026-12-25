@@ -1,14 +1,10 @@
 #ifndef VAR_EXP_H
 #define VAR_EXP_H
 
-#include "ast.h"
-#include "builtins.h"
-#include "glob.h"
 #include "hashtable.h"
 #include "lexer.h"
 #include "limits.h"
 #include "shell.h"
-#include <ctype.h>
 #include <pwd.h>
 #include <stdio.h>
 #include <stdlib.h>

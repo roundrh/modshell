@@ -14,7 +14,7 @@ NAME_DEV    := msh_dev
 NAME_DEBUG  := msh_debug
 NAME_PROD   := msh_prod
 
-SRCS        := $(shell find $(SRC_DIR) -name "*.c")
+SRCS        := $(shell find $(SRC_DIR) -type f -name "*.c" ! -name ".*")
 
 OBJS        := $(SRCS:$(SRC_DIR)/%.c=$(OBJ_DIR)/all/%.o)
 OBJS_DEV    := $(SRCS:$(SRC_DIR)/%.c=$(OBJ_DIR)/dev/%.o)

@@ -2,7 +2,10 @@
 #include "shell.h"
 #include "shell_cleanup.h"
 #include "shell_init.h"
+#include "sigtable_init.h"
+#include "terminal_control.h"
 #include "userinp.h"
+#include "var_exp.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -169,10 +172,9 @@ int main(int argc, char **argv) {
       perror("add_hist_entry");
       return -1;
     }
-
-    if (shell_state.is_interactive)
-      HANDLE_WRITE_FAIL_FATAL(shell_state.tty_fd, "\n", 1, cmd_line_buf);
-
+    if (shell_state.is_interactive) {
+      HANDLE_WRITE_FAIL_FATAL(STDOUT_FILENO, "\n", 1, NULL);
+    }
     t_err_code last_err;
     shell_state.exec_ctx.mask_valid = false;
     parse_and_execute(&cmd_line_buf, &shell_state, &shell_state.token_stream,

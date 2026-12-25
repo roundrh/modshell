@@ -129,7 +129,7 @@ err'
 run 'echo err 2>/dev/null >&2; echo ok' 'ok'
 run 'f(){ echo hi; }; f; f' 'hi
 hi'
-run 'x=1; f(){ x=2; }; f; echo $x' '2'
+run 'x=1; f() { x=2; }; f; echo $x' '2'
 run 'f(){ return 7; }; f; echo $?' '7'
 run 'for i in a b c; do echo $i; done' 'a
 b

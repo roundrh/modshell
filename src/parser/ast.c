@@ -16,6 +16,7 @@ int init_ast_node(t_ast_n *ast_node) {
   ast_node->sub_ast_root = NULL;
 
   ast_node->redir_bool = 0;
+  ast_node->redir_cnt = 0;
 
   ast_node->op_type = -1;
 
@@ -32,7 +33,7 @@ int init_ast_node(t_ast_n *ast_node) {
 }
 
 /**
- * @brief initializes ast recursively calling init_ast_node
+ * @brief initializes ast root to null
  * @return 0 on success, -1 on fail
  */
 int init_ast(t_ast *ast) {
@@ -44,14 +45,10 @@ int init_ast(t_ast *ast) {
   return 0;
 }
 
-static t_io_redir **clone_io_redir(t_io_redir **src) {
+static t_io_redir **clone_io_redir(t_io_redir **src, size_t n) {
   if (!src)
     return NULL;
 
-  size_t n = 0;
-  while (src[n])
-    n++;
-  
   t_io_redir **dst = calloc(n + 1, sizeof(t_io_redir *));
   if (!dst) {
     perror("calloc");
@@ -198,9 +195,11 @@ static t_ast_n *copy_lpr(const t_ast_n *src, t_copy_ctx *ctx) {
   }
 
   if (src->io_redir) {
-    dst->io_redir = clone_io_redir(src->io_redir);
+    dst->io_redir = clone_io_redir(src->io_redir, src->redir_cnt);
     if (!dst->io_redir)
       goto fail;
+  } else {
+    dst->io_redir = NULL;
   }
 
   dst->right = copy_lpr(src->right, ctx);

@@ -1,11 +1,20 @@
 #include "executor.h"
-#include "ast.h"
+#include "builtins.h"
 #include "handle_io_redir.h"
 #include "hashtable.h"
+#include "job_handler.h"
 #include "jobs.h"
+#include "jobs_cleanup.h"
+#include "jobs_init.h"
 #include "lexer.h"
+#include "parser.h"
 #include "shell.h"
 #include "shell_init.h"
+#include "signal.h"
+#include "sigtable_init.h"
+#include "var_exp.h"
+#include <ctype.h>
+#include <errno.h>
 #include <signal.h>
 
 #define DEFSIZE_PIDS 8
@@ -354,7 +363,7 @@ int exec_script(t_shell *shell, const char *path) {
   size_t last_err_line = 0;
   size_t cap = 0;
   char *total_buf = NULL;
-  t_err_code last_err;
+  t_err_code last_err = ERR_NONE;
 
   char **delims = arena_alloc(&shell->arena, INIT_HD_CAP * sizeof(char *));
   size_t delims_cap = INIT_HD_CAP;
@@ -642,7 +651,6 @@ static t_process *make_process(pid_t pid) {
 
 static pid_t exec_bg_fun(t_shell *shell, t_ast_n *node, t_job *job,
                          t_ht_node *fn, char **argv) {
-
   t_exec_ctx *ctx = &shell->exec_ctx;
 
   pid_t pid = fork();

@@ -3,8 +3,6 @@
 
 #include "shell.h"
 #include "string.h"
-#include "userinp.h"
-#include "var_exp.h"
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <sys/types.h>

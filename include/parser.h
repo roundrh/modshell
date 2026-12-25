@@ -2,7 +2,6 @@
 #define PARSER_H
 
 #include "ast.h"
-#include "shell.h"
 #include <unistd.h>
 
 #define FILE_NAME_MAX 255

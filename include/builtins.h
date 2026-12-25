@@ -5,26 +5,16 @@
 
 #ifndef BUILTINS_H
 #define BUILTINS_H
-#include "job_handler.h"
-#include "jobs.h"
 #include "shell.h"
-#include "terminal_control.h"
-#include "userinp.h"
-#include <ctype.h>
 #include <dirent.h>
-#include <errno.h>
 #include <fcntl.h>
 #include <grp.h>
 #include <pwd.h>
 #include <stdbool.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/utsname.h>
 #include <sys/wait.h>
-#include <time.h>
 #include <unistd.h>
 
 /* t_builtin_func */

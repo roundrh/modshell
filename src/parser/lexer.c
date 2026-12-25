@@ -1,6 +1,7 @@
 #include "lexer.h"
+#include "alias.h"
 #include "arena.h"
-#include "shell.h"
+#include <ctype.h>
 
 int init_token_stream(t_token_stream *token_stream, t_arena *a) {
 
@@ -95,15 +96,6 @@ t_token_type get_token_type(const char *c, size_t *len) {
   if (c[0] == '\n') {
     *len = 1;
     return TOKEN_NEWLINE;
-  }
-
-  if (c[0] == '{') {
-    *len = 1;
-    return TOKEN_LBRACE;
-  }
-  if (c[0] == '}') {
-    *len = 1;
-    return TOKEN_RBRACE;
   }
 
   return TOKEN_SIMPLE;
@@ -270,6 +262,42 @@ static inline bool is_tok_fun(char *cmd_buf, size_t i, t_token_stream *ts,
 //           c == '&' || c == '\0' || c == ')');
 // }
 
+size_t subst_len(const char *s) {
+  size_t i = 2;
+  int depth = 1;
+  bool sq = false, dq = false;
+
+  while (s[i]) {
+    char c = s[i];
+    if (c == '\\' && !sq && s[i + 1]) {
+      i += 2;
+      continue;
+    }
+
+    if (sq) {
+      if (c == '\'')
+        sq = false;
+    } else if (c == '$' && s[i + 1] == '(') {
+      size_t n = subst_len(s + i); /* has its own quoting context */
+      if (!n)
+        return 0;
+      i += n;
+      continue;
+    } else if (c == '"') {
+      dq = !dq;
+    } else if (!dq) {
+      if (c == '\'')
+        sq = true;
+      else if (c == '(')
+        depth++;
+      else if (c == ')' && --depth == 0)
+        return i + 1;
+    }
+    i++;
+  }
+  return 0;
+}
+
 /*buffer safe because userinp.c null-terminates buffer. paired with while loop
  * cond cmd_buf[i+1] can be '\0' but never UB*/
 int lex_command_line(char **cmd_line_buf, t_token_stream *token_stream,
@@ -293,7 +321,7 @@ int lex_command_line(char **cmd_line_buf, t_token_stream *token_stream,
   char *cmd_buf = *cmd_line_buf;
   while (cmd_buf[i] != '\0') {
 
-    if (!in_single_quote && !in_double_quote && cmd_buf[i] == '#') {
+    if (!hd && !in_single_quote && !in_double_quote && cmd_buf[i] == '#') {
       while (cmd_buf[i] != '\0' && cmd_buf[i] != '\n')
         i++;
       if (cmd_buf[i] == '\0')
@@ -301,6 +329,20 @@ int lex_command_line(char **cmd_line_buf, t_token_stream *token_stream,
     }
 
     check_realloc_toks_arr(token_stream, token_count, a);
+    if (!in_single_quote && cmd_buf[i] == '$' && cmd_buf[i + 1] == '(') {
+      size_t n = subst_len(&cmd_buf[i]);
+      if (!n) {
+        *last_err = ERR_UNBALANCED_PARENS;
+        return -1;
+      }
+      if (!tokenized) {
+        tok_start = &cmd_buf[i];
+        tokenized = true;
+      }
+      word_len += n;
+      i += n;
+      continue;
+    }
 
     if (!in_single_quote && !in_double_quote && cmd_buf[i] == '\\') {
       if (!tokenized) {
@@ -340,20 +382,6 @@ int lex_command_line(char **cmd_line_buf, t_token_stream *token_stream,
         seq[3] = '\0';
       }
       t_token_type type = get_token_type(seq, &op_len);
-
-      // if (type == TOKEN_LBRACE) {
-      //   if (i > 0 && (!is_delim(cmd_buf[i - 1]) || !is_delim(cmd_buf[i +
-      //   1]))) {
-      //     type = TOKEN_SIMPLE;
-      //     op_len = 1;
-      //   }
-      // } else if (type == TOKEN_RBRACE) {
-      //   if (i > 0 && (!is_delim(cmd_buf[i - 1]) || !is_delim(cmd_buf[i +
-      //   1]))) {
-      //     type = TOKEN_SIMPLE;
-      //     op_len = 1;
-      //   }
-      // }
 
       if (cmd_buf[i] == ' ' || cmd_buf[i] == '\t') {
         if (hd) {

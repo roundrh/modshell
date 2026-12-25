@@ -1,4 +1,5 @@
 #include "job_handler.h"
+#include "jobs_cleanup.h"
 
 static int resize_job_table(t_job ***job_table, size_t *job_table_cap) {
 

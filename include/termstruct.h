@@ -1,9 +1,6 @@
 #ifndef TERMSTRUCT_H
 #define TERMSTRUCT_H
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
 #include <termios.h>
 #include <unistd.h>
 

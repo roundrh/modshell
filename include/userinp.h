@@ -1,11 +1,7 @@
 #ifndef USERINP_H
 #define USERINP_H
 
-#include "dirent.h"
 #include "shell.h"
-#include "sigtable_init.h"
-#include "terminal_control.h"
-#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

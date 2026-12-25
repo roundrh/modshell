@@ -10,10 +10,8 @@ void ht_init(t_hashtable *ht) {
 unsigned ht_hash(const char *key) {
   unsigned long h = 5381;
   int c;
-
   while ((c = *key++))
     h = ((h << 5) + h) + c;
-    
 
   return h % HT_DEFSIZE;
 }

@@ -1,5 +1,9 @@
 #include "alias.h"
 
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
 void free_alias(void *value) {
   t_alias *a = (t_alias *)value;
   if (a) {

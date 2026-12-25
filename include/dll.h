@@ -1,10 +1,6 @@
 #ifndef DLL_H
 #define DLL_H
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-
 /**
  * @file dll.h
  *

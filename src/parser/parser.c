@@ -1,7 +1,8 @@
 #include "parser.h"
 #include "ast.h"
 #include "lexer.h"
-#include "shell.h"
+
+#include <ctype.h>
 
 /**
  * @file parser.c
@@ -15,36 +16,66 @@ static t_ast_n *parse_conditionals(t_ast *ast, t_token_stream *ts, int start,
 static t_ast_n *parse_subshells(t_ast *ast, t_token_stream *ts, int start,
                                 int end, t_arena *a, t_err_code *err);
 
-/**
- * @brief handles fail when creating io_redir array
- * @param cmd_buf pointer to cmd line buffer
- * @param command pointer to command struct
- *
- * Tokenizes command line buffer cmd_buf into command argv
- */
-static int find_at_depth(t_token_stream *ts, int start, int end,
-                         t_token_type wanted) {
-  int depth = 0;
-  for (int i = start; i <= end; i++) {
-    t_token_type t = ts->tokens[i].type;
-
-    if (depth == 0 && t == wanted)
-      return i;
-
-    if (t == TOKEN_IF || t == TOKEN_WHILE || t == TOKEN_OPEN_PAR ||
-        t == TOKEN_FOR || t == TOKEN_LBRACE || t == TOKEN_UNTIL)
-      depth++;
-    if (depth == 1 && t == wanted)
-      return i;
-
-    if (t == TOKEN_FI || t == TOKEN_DONE || t == TOKEN_CLOSE_PAR ||
-        t == TOKEN_RBRACE)
-      depth--;
-
-    if (depth < 0)
-      return -1;
+static bool allows_brace_word(t_token_type prev) {
+  switch (prev) {
+  case TOKEN_SEQ:
+  case TOKEN_BG:
+  case TOKEN_NEWLINE:
+  case TOKEN_PIPE:
+  case TOKEN_AND:
+  case TOKEN_OR:
+  case TOKEN_OPEN_PAR:
+  case TOKEN_CLOSE_PAR:
+  case TOKEN_FUN:
+  case TOKEN_IF:
+  case TOKEN_ELIF:
+  case TOKEN_THEN:
+  case TOKEN_ELSE:
+  case TOKEN_WHILE:
+  case TOKEN_UNTIL:
+  case TOKEN_DO:
+  case TOKEN_FI:
+  case TOKEN_DONE:
+  case TOKEN_LBRACE:
+  case TOKEN_RBRACE:
+    return true;
+  default:
+    return false;
   }
-  return -1;
+}
+
+static void mark_brace_words(t_token_stream *ts) {
+  for (size_t i = 0; i < ts->tokens_arr_len; i++) {
+    t_token *t = &ts->tokens[i];
+    if (t->type != TOKEN_SIMPLE || t->len != 1)
+      continue;
+    if (i > 0 && !allows_brace_word(ts->tokens[i - 1].type))
+      continue;
+
+    if (t->start[0] == '{')
+      t->type = TOKEN_LBRACE;
+    else if (t->start[0] == '}')
+      t->type = TOKEN_RBRACE;
+  }
+}
+
+static int depth_delta(t_token_type t) {
+  switch (t) {
+  case TOKEN_IF:
+  case TOKEN_WHILE:
+  case TOKEN_FOR:
+  case TOKEN_UNTIL:
+  case TOKEN_OPEN_PAR:
+  case TOKEN_LBRACE:
+    return 1;
+  case TOKEN_FI:
+  case TOKEN_DONE:
+  case TOKEN_CLOSE_PAR:
+  case TOKEN_RBRACE:
+    return -1;
+  default:
+    return 0;
+  }
 }
 
 static int handle_realloc_io_redir(t_ast_n *node, size_t *capacity,
@@ -224,6 +255,7 @@ static int scan_redirections(t_ast_n *node, t_token_stream *token_stream,
       node->io_redir[count_redir]->io_redir_type = IO_DUP_IN;
       node->io_redir[count_redir]->src_fd = pending_src;
       node->io_redir[count_redir]->target_fd = pending_targ;
+      node->io_redir[count_redir]->hd_body = NULL;
 
       count_redir++;
     } else if (token_stream->tokens[i].type == TOKEN_DUP_OUT) {
@@ -237,6 +269,7 @@ static int scan_redirections(t_ast_n *node, t_token_stream *token_stream,
       node->io_redir[count_redir]->io_redir_type = IO_DUP_OUT;
       node->io_redir[count_redir]->src_fd = pending_src;
       node->io_redir[count_redir]->target_fd = pending_targ;
+      node->io_redir[count_redir]->hd_body = NULL;
 
       count_redir++;
     } else if (token_stream->tokens[i].type == TOKEN_FORCE_OW) {
@@ -259,6 +292,7 @@ static int scan_redirections(t_ast_n *node, t_token_stream *token_stream,
   } else {
     node->redir_bool = 1;
     node->io_redir[count_redir] = NULL;
+    node->redir_cnt = count_redir;
   }
 
   return count_redir;
@@ -290,7 +324,9 @@ static t_ast_n *parse_command(t_ast *ast, t_token_stream *ts, int start,
   init_ast_node(node);
   node->op_type = OP_SIMPLE;
 
-  scan_redirections(node, ts, start, end, a, last_err);
+  if (scan_redirections(node, ts, start, end, a, last_err) == -1) {
+    return NULL;
+  }
 
   size_t count = (end - start) + 1;
   node->tok_start = &(ts->tokens[start]);
@@ -316,33 +352,14 @@ static int next_terminator_index(t_token_stream *ts, int start, int end,
   for (int i = start; i <= end; i++) {
     t_token_type type = ts->tokens[i].type;
 
-    if (type == TOKEN_IF) {
-      depth++;
-      if_depth++;
-    } else if (type == TOKEN_WHILE) {
-      depth++;
-      while_depth++;
+    if (type == TOKEN_WHILE)
       done_last = WHILE;
-    } else if (type == TOKEN_FOR) {
-      depth++;
-      for_depth++;
+    else if (type == TOKEN_FOR)
       done_last = FOR;
-    } else if (type == TOKEN_OPEN_PAR) {
-      depth++;
-      paren_depth++;
-    } else if (type == TOKEN_LBRACE) {
-      depth++;
-      brace_depth++;
-    } else if (type == TOKEN_UNTIL) {
-      depth++;
-      until_depth++;
+    else if (type == TOKEN_UNTIL)
       done_last = UNTIL;
-    }
 
-    else if (type == TOKEN_FI) {
-      if_depth--;
-      depth--;
-    } else if (type == TOKEN_DONE) {
+    if (type == TOKEN_DONE) {
       if (done_last == FOR)
         for_depth--;
       else if (done_last == WHILE)
@@ -351,14 +368,16 @@ static int next_terminator_index(t_token_stream *ts, int start, int end,
         until_depth--;
 
       done_last = 0;
-      depth--;
-    } else if (type == TOKEN_CLOSE_PAR) {
-      paren_depth--;
-      depth--;
-    } else if (type == TOKEN_RBRACE) {
-      brace_depth--;
-      depth--;
     }
+
+    if (type == TOKEN_FI)
+      if_depth--;
+    else if (type == TOKEN_CLOSE_PAR)
+      paren_depth--;
+    else if (type == TOKEN_RBRACE)
+      brace_depth--;
+
+    depth += depth_delta(type);
 
     if (depth == 0 &&
         (type == TOKEN_SEQ || type == TOKEN_BG || type == TOKEN_NEWLINE)) {
@@ -647,6 +666,37 @@ static t_ast_n *parse_pipeline(t_ast *ast, t_token_stream *ts, int start,
   return node;
 }
 
+// find_at_depth replaced and if needs its own logic now
+// POSIX cries when you lex braces, but var_exp needs them and not at the same
+// time
+static int find_if_token(t_token_stream *ts, int start, int end,
+                         t_token_type wanted) {
+  int if_depth = 0;
+  for (int i = start; i <= end; i++) {
+    t_token_type t = ts->tokens[i].type;
+
+    if (t == TOKEN_IF) {
+      if_depth++;
+      continue;
+    }
+
+    if (t == TOKEN_FI) {
+      if (wanted == TOKEN_FI && if_depth == 1)
+        return i;
+
+      if_depth--;
+      if (if_depth < 0)
+        return -1;
+      continue;
+    }
+
+    if (t == wanted && if_depth == 1)
+      return i;
+  }
+
+  return -1;
+}
+
 static t_ast_n *parse_if_chain(t_ast *ast, t_token_stream *ts, int start,
                                int end, t_arena *a, t_err_code *last_err) {
   t_token_type type = ts->tokens[start].type;
@@ -717,13 +767,13 @@ static t_ast_n *parse_if_chain(t_ast *ast, t_token_stream *ts, int start,
 static t_ast_n *parse_if(t_ast *ast, t_token_stream *ts, int start, int end,
                          t_arena *a, t_err_code *last_err) {
 
-  int fi_idx = find_at_depth(ts, start, end, TOKEN_FI);
+  int fi_idx = find_if_token(ts, start, end, TOKEN_FI);
   if (fi_idx == -1) {
     *last_err = ERR_MISSING_FI;
     return NULL;
   }
 
-  int then_idx = find_at_depth(ts, start, fi_idx, TOKEN_THEN);
+  int then_idx = find_if_token(ts, start, fi_idx, TOKEN_THEN);
   if (then_idx == -1) {
     *last_err = ERR_MISSING_THEN;
     return NULL;
@@ -1212,8 +1262,8 @@ static void print_ast(t_ast_n *node, int depth) {
  */
 t_ast_n *build_ast(t_ast *ast, t_token_stream *token_stream, t_arena *a,
                    t_err_code *last_err) {
-
   init_ast(ast);
+  mark_brace_words(token_stream);
 
   if ((ast->root = parse_terminators(ast, token_stream, 0,
                                      token_stream->tokens_arr_len - 1, a,

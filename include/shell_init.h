@@ -1,16 +1,7 @@
 #ifndef SHELL_INIT_H
 #define SHELL_INIT_H
 
-#include "alias.h"
-#include "ast.h"
-#include "builtins.h"
-#include "hashtable.h"
-#include "lexer.h"
 #include "shell.h"
-#include "sigtable_init.h"
-#include "terminal_control.h"
-#include "userinp.h"
-#include "var_exp.h"
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>

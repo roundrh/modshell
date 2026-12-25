@@ -1,19 +1,9 @@
 #ifndef EXECUTOR_H
 #define EXECUTOR_H
 
-#include "builtins.h"
-#include "handle_io_redir.h"
-#include "job_handler.h"
-#include "jobs_init.h"
 #include "lexer.h"
-#include "parser.h"
 #include "shell.h"
 #include "shell_cleanup.h"
-#include "shell_init.h"
-#include "sigtable_init.h"
-#include "userinp.h"
-#include "var_exp.h"
-#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

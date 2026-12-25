@@ -1,8 +1,9 @@
 #include "sigtable_init.h"
 #include "sigstruct.h"
 
-#include <errno.h>
+#include <memory.h>
 #include <signal.h>
+#include <stdio.h>
 #include <unistd.h>
 
 /**

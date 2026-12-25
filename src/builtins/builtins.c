@@ -4,14 +4,19 @@
  */
 
 #include "builtins.h"
+#include "alias.h"
 #include "executor.h"
 #include "job_handler.h"
 #include "jobs.h"
+#include "lexer.h"
 #include "shell.h"
 #include "shell_init.h"
 #include "sigstruct.h"
 #include "sigtable_init.h"
+#include "userinp.h"
 #include "var_exp.h"
+#include <ctype.h>
+#include <errno.h>
 #include <linux/limits.h>
 #include <stdlib.h>
 #include <sys/times.h>
@@ -24,7 +29,6 @@ static void check_rehash(t_shell *shell, const char *var_name) {
     } else {
       shell->path_len = 0;
     }
-
     refresh_path_bins(shell);
   }
 }
@@ -1731,6 +1735,7 @@ static char *append_script_line(char *old_buf, const char *new_line,
   memcpy(new_buf + old_len, new_line, new_len + 1);
   return new_buf;
 }
+
 int source_builtin(t_ast_n *node, t_shell *shell, char **argv) {
   if (argv[1] == NULL) {
     fprintf(stderr, "msh: source: filename argument required\n");

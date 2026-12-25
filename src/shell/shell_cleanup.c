@@ -1,6 +1,6 @@
 #include "shell_cleanup.h"
-#include "alias.h"
-#include "builtins.h"
+#include "sigtable_cleanup.h"
+#include "terminal_control.h"
 
 /**
  * @file shell_cleanup.c

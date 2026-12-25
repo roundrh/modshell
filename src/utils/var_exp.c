@@ -3,6 +3,8 @@
 #include "hashtable.h"
 #include "lexer.h"
 #include "shell.h"
+#include <ctype.h>
+#include <glob.h>
 #include <stdlib.h>
 
 static const t_exp_map g_jump_table[] = {
@@ -777,24 +779,16 @@ static size_t get_trailing_pattern_len(const char *src, const char *pattern,
 
 t_err_type expand_subshell(t_shell *shell, char **buf, size_t *buf_cap,
                            const char **p, size_t *k, t_arena *a) {
-  (*p)++;
-  const char *start = *p;
-  int paren_depth = 1;
-  size_t cmd_len = 0;
+  size_t nn = subst_len(*p - 1);
+  if (!nn)
+    return err_syntax;
 
-  while ((*p)[cmd_len] && paren_depth > 0) {
-    if ((*p)[cmd_len] == '(')
-      paren_depth++;
-    else if ((*p)[cmd_len] == ')')
-      paren_depth--;
-    if (paren_depth > 0)
-      cmd_len++;
-  }
-
+  size_t cmd_len = nn - 3;
   char *cmd_line = arena_alloc(a, cmd_len + 1);
-  strncpy(cmd_line, start, cmd_len);
+  memcpy(cmd_line, *p + 1, cmd_len);
   cmd_line[cmd_len] = '\0';
-  *p += cmd_len + 1;
+
+  *p += nn - 1;
   int fds[2];
   if (pipe(fds) == -1)
     return err_syntax;
@@ -1031,7 +1025,8 @@ t_err_type expand_tilde(t_shell *shell, char **buf, size_t *buf_cap,
 static size_t mov_tok(t_token **t, const char *p, t_token *start,
                       size_t segment_len) {
   size_t moved = 0;
-  while ((size_t)(*t - start + 1) < segment_len && (*t + 1)->start <= p) {
+  while ((size_t)(*t - start + 1) < segment_len &&
+         p > (*t)->start + (*t)->len && (*t + 1)->start <= p) {
     (*t)++;
     moved++;
   }
@@ -1255,31 +1250,74 @@ void strip_quotes(char *str) {
   str[w] = '\0';
 }
 
-static int find_brace_span(const char *s, size_t len, size_t *l, size_t *r) {
+static int match_brace(const char *s, size_t len, size_t open, size_t *close,
+                       bool *has_sep) {
   int depth = 0;
   bool sq = false, dq = false;
-
-  for (size_t i = 0; i < len; i++) {
+  *has_sep = false;
+  for (size_t i = open; i < len; i++) {
     char c = s[i];
-
+    if (c == '\\' && !sq) {
+      i++;
+      continue;
+    }
+    if (!sq && c == '$' && i + 1 < len && s[i + 1] == '(') {
+      size_t n = subst_len(s + i);
+      if (n) {
+        i += n - 1;
+        continue;
+      }
+    }
     if (c == '\'' && !dq)
       sq = !sq;
     else if (c == '"' && !sq)
       dq = !dq;
-
     if (sq || dq)
       continue;
 
     if (c == '{') {
-      if (depth == 0)
-        *l = i;
       depth++;
     } else if (c == '}') {
-      depth--;
-      if (depth == 0) {
-        *r = i;
+      if (--depth == 0) {
+        *close = i;
         return 1;
       }
+    } else if (depth == 1 &&
+               (c == ',' || (c == '.' && i + 1 < len && s[i + 1] == '.'))) {
+      *has_sep = true;
+    }
+  }
+  return 0;
+}
+
+static int find_brace_span(const char *s, size_t len, size_t *l, size_t *r) {
+  bool sq = false, dq = false, sep;
+  for (size_t i = 0; i < len; i++) {
+    char c = s[i];
+    if (c == '\\' && !sq) {
+      i++;
+      continue;
+    }
+    if (!sq && c == '$' && i + 1 < len && s[i + 1] == '(') {
+      size_t n = subst_len(s + i);
+      if (n) {
+        i += n - 1;
+        continue;
+      }
+    }
+    if (c == '\'' && !dq)
+      sq = !sq;
+    else if (c == '"' && !sq)
+      dq = !dq;
+    if (sq || dq)
+      continue;
+
+    if (c == '$' && i + 1 < len && s[i + 1] == '{') {
+      if (match_brace(s, len, i + 1, r, &sep))
+        i = *r;
+    } else if (c == '{' && match_brace(s, len, i, r, &sep) && sep) {
+      *l = i;
+      return 1;
     }
   }
   return 0;
@@ -1295,7 +1333,13 @@ static char **split_brace_options(const char *s, t_arena *a) {
 
   for (const char *p = s;; p++) {
     char c = *p;
-
+    if (!sq && c == '$' && p[1] == '(') {
+      size_t n = subst_len(p);
+      if (n) {
+        p += n - 1;
+        continue;
+      }
+    }
     if (c == '\'' && !dq)
       sq = !sq;
     else if (c == '"' && !sq)
@@ -1393,8 +1437,8 @@ void push_token(t_token_stream *vs, t_token t, t_arena *a) {
 }
 
 void expand_braces_to_stream(t_token_stream *vs, t_token *tok, t_arena *a) {
-  size_t l = 0, r = 0;
 
+  size_t l = 0, r = 0;
   if (!find_brace_span(tok->start, tok->len, &l, &r)) {
     push_token(vs, *tok, a);
     return;
@@ -1521,24 +1565,12 @@ t_err_type expand_make_argv(t_shell *shell, char ***argv, t_token *orig_tokens,
       i += hop_len - 1;
       continue;
     }
-
-    if (orig_tokens[i].type == TOKEN_LBRACE) {
-      t_token t;
-      t.start = orig_tokens[i].start;
-      int j = i;
-      size_t totlen = orig_tokens[i].len;
-      while (orig_tokens[j].type != TOKEN_RBRACE) {
-        totlen += orig_tokens[j].len;
-        j++;
-      }
-      t.len = totlen;
-      if (has_brace_pattern(&t)) {
-        expand_braces_to_stream(&vs, &t, a);
-        i += j;
-      }
-    } else {
-      push_token(&vs, orig_tokens[i], a);
-    }
+    size_t l, r;
+    t_token *tok = &orig_tokens[i];
+    if (find_brace_span(tok->start, tok->len, &l, &r))
+      expand_braces_to_stream(&vs, tok, a);
+    else
+      push_token(&vs, *tok, a);
   }
 
   size_t buf_cap = 256;

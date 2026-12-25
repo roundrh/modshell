@@ -1,5 +1,7 @@
 #include "sigtable_cleanup.h"
 
+#include <stdio.h>
+
 /**
  * @file sigtable_cleanup.c
  * @brief implements cleanup function for sigtable

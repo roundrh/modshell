@@ -3,8 +3,6 @@
 
 #include "sigstruct.h"
 #include <signal.h>
-#include <stdio.h>
-#include <string.h>
 
 extern volatile sig_atomic_t sigs[NSIG];
 
